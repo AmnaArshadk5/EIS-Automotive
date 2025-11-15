@@ -1,0 +1,40 @@
+name: Deploy AutoTech-SCM to AWS
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '20'
+
+    - name: Install backend dependencies
+      run: |
+        cd backend
+        npm install
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: us-east-1
+
+    - name: Deploy frontend to S3
+      run: |
+        aws s3 sync ./frontend s3://autotech-scm-frontend --delete
+        aws s3 cp ./frontend/index.html s3://autotech-scm-frontend/index.html --cache-control no-cache
+
+    - name: Deploy backend to EC2 (optional)
+      run: |
+        ssh -i ${{ secrets.EC2_SSH_KEY }} ec2-user@<EC2_PUBLIC_IP> "cd /home/ec2-user/AutoTech-SCM && git pull && npm install && pm2 restart all"
